@@ -96,9 +96,17 @@ def extract_text_pdf(path: Path) -> str:
 
 
 def extract_text_photo(path: Path) -> str:
-    """Run Tesseract OCR on a photo bill (JPG/PNG)."""
-    img = Image.open(path)
-    return pytesseract.image_to_string(img, config="--psm 6")
+    """
+    Run Tesseract OCR on a photo bill (JPG/PNG).
+    Returns an empty string if Tesseract is not installed, so the caller can
+    record a 'no extraction' result without crashing the whole run.
+    """
+    try:
+        img = Image.open(path)
+        return pytesseract.image_to_string(img, config="--psm 6")
+    except pytesseract.TesseractNotFoundError:
+        log.warning("Tesseract not found — cannot OCR %s (install tesseract-ocr)", path.name)
+        return ""
 
 
 # ── Layout A parser ───────────────────────────────────────────────────────────
