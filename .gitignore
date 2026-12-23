@@ -1,0 +1,47 @@
+# ── Python ───────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+*.egg
+
+# ── Environment / secrets ─────────────────────────────────────────────────────
+.env
+!.env.example
+
+# ── Database ──────────────────────────────────────────────────────────────────
+*.db
+*.sqlite
+
+# ── Uploads (never commit real patient/pharmacy data) ─────────────────────────
+uploads/
+
+# ── Results: JSON outputs are generated artefacts; .md summaries are tracked ──
+results/*.json
+results/*.csv
+
+# ── Zips / binaries not needed in the repo ────────────────────────────────────
+*.zip
+
+# ── Original loose files at root (data lives in data/) ────────────────────────
+/bills_meta.csv
+/labels.csv
+/DATA_README.md
+/generate_synthetic_bills.py
+
+# ── Original synthetic_bills folder (content is in data/bills/) ───────────────
+/synthetic_bills/
+
+# ── IDE / OS ──────────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# ── Test / coverage ───────────────────────────────────────────────────────────
+.pytest_cache/
+.coverage
+htmlcov/
