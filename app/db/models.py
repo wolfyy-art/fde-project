@@ -5,7 +5,7 @@ SQLAlchemy ORM models.  One table per domain concept so each can be queried,
 updated and audited independently.
 
 Column naming convention
-  - Every PK is `id` (BigInteger autoincrement).
+  - Every PK is `id` (Integer autoincrement).
   - FK columns that point to bills.id are named `bill_pk` in Python
     (mapped to DB column "bill_id") so they don't shadow the string
     Bill.bill_id attribute used elsewhere.
@@ -36,19 +36,19 @@ class Base(DeclarativeBase):
 # ── Enums ─────────────────────────────────────────────────────────────────────
 
 class BillStatus(str, enum.Enum):
-    pending   = "pending"
+    pending = "pending"
     extracted = "extracted"
     validated = "validated"
-    reviewed  = "reviewed"
+    reviewed = "reviewed"
     needs_review = "needs_review"   # LLM failed or schema invalid; human must check
-    error     = "error"
+    error = "error"
 
 
 class ClaimStatus(str, enum.Enum):
-    draft    = "draft"
+    draft = "draft"
     approved = "approved"
     rejected = "rejected"
-    sent     = "sent"
+    sent = "sent"
 
 
 # ── Bill ──────────────────────────────────────────────────────────────────────
@@ -68,6 +68,7 @@ class Bill(Base):
     filename: Mapped[str] = mapped_column(String(255))
     file_type: Mapped[str] = mapped_column(String(10))      # "pdf" | "photo"
     distributor: Mapped[str] = mapped_column(String(100))
+    invoice_number: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     bill_date: Mapped[str | None] = mapped_column(String(10))   # YYYY-MM-DD
     sha256: Mapped[str | None] = mapped_column(String(64), unique=True, index=True)
     status: Mapped[BillStatus] = mapped_column(
@@ -80,7 +81,7 @@ class Bill(Base):
     uploaded_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
-    raw_text: Mapped[str | None] = mapped_column(Text)      # pdfplumber / OCR output
+    raw_text: Mapped[str | None] = mapped_column(Text)      # masked pdfplumber / OCR output
 
     lines: Mapped[list["BillLine"]] = relationship(
         back_populates="bill", cascade="all, delete-orphan"
@@ -98,14 +99,13 @@ class BillLine(Base):
 
     confidence is the LLM's self-reported certainty (0–1).  Lines below
     the configured threshold are flagged for human review.
-    shelf_qty is set by the owner after reviewing near-expiry stock —
-    it may differ from the billed quantity if stock was partially sold.
+    shelf_qty is set by the owner after confirming physical stock —
+    never assume invoice quantity equals remaining physical stock.
     """
 
     __tablename__ = "bill_lines"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    # FK to bills.id — Python attr named bill_pk to avoid shadowing Bill.bill_id
     bill_pk: Mapped[int] = mapped_column(
         "bill_id", ForeignKey("bills.id"), index=True
     )
@@ -140,6 +140,10 @@ class BillLine(Base):
         comment="Human-readable explanation of why this line is flagged"
     )
     validation_notes: Mapped[str | None] = mapped_column(Text)
+    human_corrected: Mapped[bool] = mapped_column(Boolean, default=False)
+    corrected_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     bill: Mapped["Bill"] = relationship(back_populates="lines")
 
@@ -170,9 +174,6 @@ class Distributor(Base):
 class ReturnItem(Base):
     """
     A single medicine line flagged as nearing expiry inside the return window.
-
-    value_rs = shelf_qty * rate — computed and stored here so the claim
-    drafter has it without joining back to BillLine each time.
     """
 
     __tablename__ = "return_items"
@@ -197,8 +198,9 @@ class Claim(Base):
     """
     A drafted return claim for one distributor.
 
-    Nothing is sent externally until status transitions to 'sent',
-    which requires explicit human approval (Rule 7).
+    Nothing is sent externally until status transitions to 'approved' by a
+    human owner, and only then may an integration export it (transitioning
+    to 'sent').
     """
 
     __tablename__ = "claims"
@@ -206,6 +208,10 @@ class Claim(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     distributor: Mapped[str] = mapped_column(String(100))
     draft_text: Mapped[str | None] = mapped_column(Text)
+    draft_source: Mapped[str | None] = mapped_column(String(20), nullable=True, default="template")
+    return_window_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    total_items: Mapped[int] = mapped_column(Integer, default=0)
+    total_value: Mapped[float] = mapped_column(Float, default=0.0)
     status: Mapped[ClaimStatus] = mapped_column(
         Enum(ClaimStatus), default=ClaimStatus.draft
     )
@@ -214,6 +220,36 @@ class Claim(Base):
     )
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     approved_by: Mapped[str | None] = mapped_column(String(100))
+    rejected_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    rejected_by: Mapped[str | None] = mapped_column(String(100))
+    rejection_reason: Mapped[str | None] = mapped_column(Text)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    export_status: Mapped[str | None] = mapped_column(String(30))
+    export_ref: Mapped[str | None] = mapped_column(String(255))
+
+    items: Mapped[list["ClaimItem"]] = relationship(
+        back_populates="claim", cascade="all, delete-orphan"
+    )
+
+
+# ── ClaimItem ─────────────────────────────────────────────────────────────────
+
+class ClaimItem(Base):
+    """
+    Links a Claim to specific confirmed BillLine rows to prevent duplicate claims.
+    """
+
+    __tablename__ = "claim_items"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    claim_id: Mapped[int] = mapped_column(ForeignKey("claims.id"), index=True)
+    bill_line_id: Mapped[int] = mapped_column(ForeignKey("bill_lines.id"), unique=True, index=True)
+    shelf_qty: Mapped[int] = mapped_column(Integer)
+    rate: Mapped[float] = mapped_column(Float)
+    line_value: Mapped[float] = mapped_column(Float)
+
+    claim: Mapped["Claim"] = relationship(back_populates="items")
+    bill_line: Mapped["BillLine"] = relationship()
 
 
 # ── LLMLog ────────────────────────────────────────────────────────────────────
@@ -221,16 +257,12 @@ class Claim(Base):
 class LLMLog(Base):
     """
     Audit trail for every Gemini call (Rule 8).
-
     Raw prompts and responses are NOT stored — they may contain PII.
-    bill_pk links the log entry to the bill being processed so we can
-    calculate per-bill LLM cost later.
     """
 
     __tablename__ = "llm_logs"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    # Nullable FK — some LLM calls (e.g. claim drafting) may not map to a single bill
     bill_pk: Mapped[int | None] = mapped_column(
         "bill_id", ForeignKey("bills.id"), nullable=True, index=True
     )
@@ -246,3 +278,26 @@ class LLMLog(Base):
     error_message: Mapped[str | None] = mapped_column(Text)
 
     bill: Mapped["Bill | None"] = relationship(back_populates="llm_logs")
+
+
+# ── AuditLog ──────────────────────────────────────────────────────────────────
+
+class AuditLog(Base):
+    """
+    Traceable status/action history for bills, lines, distributors, and claims.
+    Never stores API keys or raw PII payloads.
+    """
+
+    __tablename__ = "audit_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    entity_type: Mapped[str] = mapped_column(String(40), index=True)
+    entity_id: Mapped[str] = mapped_column(String(64), index=True)
+    action: Mapped[str] = mapped_column(String(60))
+    actor: Mapped[str] = mapped_column(String(100))
+    old_status: Mapped[str | None] = mapped_column(String(40))
+    new_status: Mapped[str | None] = mapped_column(String(40))
+    details: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
