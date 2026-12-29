@@ -1,0 +1,28 @@
+# Guardrail Checklist — Phase 2
+
+Each guardrail maps to at least one named pytest test.  Add a row every time
+a new safety constraint is introduced.  Mark status after each sub-step.
+
+| # | Guardrail | Rule | Named test | Status |
+|---|-----------|------|------------|--------|
+| G01 | `sha256` duplicate check on upload | A4 | `TestSchema::test_bills_has_sha256` | ✅ A1 |
+| G02 | `needs_review` flag on Bill; set when LLM fails | A, R5 | `TestSchema::test_bills_has_needs_review`, `TestBillRoundTrip::test_create_bill_defaults` | ✅ A1 |
+| G03 | `BillStatus.needs_review` enum value exists | R5 | `TestSchema::test_bill_status_enum_includes_needs_review` | ✅ A1 |
+| G04 | `confidence` column on BillLine | A2 | `TestSchema::test_bill_lines_has_confidence` | ✅ A1 |
+| G05 | `flagged` + `flag_reason` on BillLine | B1 | `TestSchema::test_bill_lines_has_flagged` | ✅ A1 |
+| G06 | `shelf_qty` on BillLine (owner confirmation) | C2 | `TestSchema::test_bill_lines_has_shelf_qty` | ✅ A1 |
+| G07 | `llm_logs` has FK to `bills` (no orphan logs) | R8 | `TestSchema::test_llm_logs_has_bill_fk` | ✅ A1 |
+| G08 | No `prompt`/`response`/`raw_text` column in `llm_logs` | R8 | `TestLLMLogRoundTrip::test_llm_log_no_raw_data_columns` | ✅ A1 |
+| G09 | Claim starts as `draft`, never `sent` by default | R7 | `TestClaimRoundTrip::test_claim_default_status` | ✅ A1 |
+| G10 | PII masked before any text reaches the LLM | R4 | _test_masking_ (A2) | ⬜ A2 |
+| G11 | LLM client created lazily (no key at import time) | A2 | _test_lazy_client_ (A2) | ⬜ A2 |
+| G12 | LLM output validated against Pydantic schema; invalid → retry once | R5 | _test_schema_validation_ (A2) | ⬜ A2 |
+| G13 | Unvalidated rows never saved as correct | R5 | _test_needs_review_on_failure_ (A3) | ⬜ A3 |
+| G14 | Vision model only called when text/OCR fails | A3 | _test_vision_fallback_ (A3) | ⬜ A3 |
+| G15 | Duplicate file rejected via SHA-256 check | A4 | _test_duplicate_upload_ (A4) | ⬜ A4 |
+| G16 | `quantity × rate` sanity check | B1 | _test_qty_rate_sanity_ (B1) | ⬜ B1 |
+| G17 | Expiry ≥ bill date | B1 | _test_expiry_before_bill_date_ (B1) | ⬜ B1 |
+| G18 | Confidence threshold flag | B1 | _test_confidence_threshold_ (B1) | ⬜ B1 |
+| G19 | No external send without approval | R7 | _test_no_auto_send_ (C2) | ⬜ C2 |
+
+Legend: ✅ = test written and passing | ⬜ = planned, not yet written
