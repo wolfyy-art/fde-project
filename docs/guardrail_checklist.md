@@ -14,9 +14,9 @@ a new safety constraint is introduced.  Mark status after each sub-step.
 | G07 | `llm_logs` has FK to `bills` (no orphan logs) | R8 | `TestSchema::test_llm_logs_has_bill_fk` | ✅ A1 |
 | G08 | No `prompt`/`response`/`raw_text` column in `llm_logs` | R8 | `TestLLMLogRoundTrip::test_llm_log_no_raw_data_columns` | ✅ A1 |
 | G09 | Claim starts as `draft`, never `sent` by default | R7 | `TestClaimRoundTrip::test_claim_default_status` | ✅ A1 |
-| G10 | PII masked before any text reaches the LLM | R4 | _test_masking_ (A2) | ⬜ A2 |
-| G11 | LLM client created lazily (no key at import time) | A2 | _test_lazy_client_ (A2) | ⬜ A2 |
-| G12 | LLM output validated against Pydantic schema; invalid → retry once | R5 | _test_schema_validation_ (A2) | ⬜ A2 |
+| G10 | PII masked before any text reaches the LLM | R4 | `TestPIIMasking::test_gstin_masked_before_send`, `TestPIIMasking::test_phone_masked_before_send` | ✅ A2 |
+| G11 | LLM client created lazily (no key at import time) | A2 | `TestLazyClient::test_import_does_not_call_genai_client`, `TestLazyClient::test_get_client_creates_on_first_call` | ✅ A2 |
+| G12 | LLM output validated against Pydantic schema; invalid → retry once | R5 | `TestSchemaValidation::test_missing_required_field_raises`, `TestCallGeminiFailure::test_raises_after_retry_exhausted` | ✅ A2 |
 | G13 | Unvalidated rows never saved as correct | R5 | _test_needs_review_on_failure_ (A3) | ⬜ A3 |
 | G14 | Vision model only called when text/OCR fails | A3 | _test_vision_fallback_ (A3) | ⬜ A3 |
 | G15 | Duplicate file rejected via SHA-256 check | A4 | _test_duplicate_upload_ (A4) | ⬜ A4 |
