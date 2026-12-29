@@ -23,7 +23,7 @@ def upgrade() -> None:
     # ── bills ──────────────────────────────────────────────────────────────
     op.create_table(
         "bills",
-        sa.Column("id", sa.BigInteger(), primary_key=True, autoincrement=True),
+        sa.Column("id", sa.Integer(), primary_key=True, autoincrement=True),
         sa.Column("bill_id", sa.String(20), nullable=False),
         sa.Column("filename", sa.String(255), nullable=False),
         sa.Column("file_type", sa.String(10), nullable=False),
@@ -56,7 +56,7 @@ def upgrade() -> None:
     # ── bill_lines ─────────────────────────────────────────────────────────
     op.create_table(
         "bill_lines",
-        sa.Column("id", sa.BigInteger(), primary_key=True, autoincrement=True),
+        sa.Column("id", sa.Integer(), primary_key=True, autoincrement=True),
         sa.Column("bill_id", sa.Integer(), sa.ForeignKey("bills.id"), nullable=False),
         sa.Column("line_no", sa.Integer(), nullable=False),
         sa.Column("medicine", sa.String(200), nullable=True),
@@ -87,7 +87,7 @@ def upgrade() -> None:
     # ── return_items ───────────────────────────────────────────────────────
     op.create_table(
         "return_items",
-        sa.Column("id", sa.BigInteger(), primary_key=True, autoincrement=True),
+        sa.Column("id", sa.Integer(), primary_key=True, autoincrement=True),
         sa.Column("bill_line_id", sa.Integer(), sa.ForeignKey("bill_lines.id"), nullable=False),
         sa.Column("days_to_expiry", sa.Integer(), nullable=False),
         sa.Column("return_deadline", sa.String(10), nullable=False),
@@ -98,7 +98,7 @@ def upgrade() -> None:
     # ── claims ─────────────────────────────────────────────────────────────
     op.create_table(
         "claims",
-        sa.Column("id", sa.BigInteger(), primary_key=True, autoincrement=True),
+        sa.Column("id", sa.Integer(), primary_key=True, autoincrement=True),
         sa.Column("distributor", sa.String(100), nullable=False),
         sa.Column("draft_text", sa.Text(), nullable=True),
         sa.Column(
@@ -119,7 +119,7 @@ def upgrade() -> None:
     # ── llm_logs ───────────────────────────────────────────────────────────
     op.create_table(
         "llm_logs",
-        sa.Column("id", sa.BigInteger(), primary_key=True, autoincrement=True),
+        sa.Column("id", sa.Integer(), primary_key=True, autoincrement=True),
         sa.Column(
             "bill_id", sa.Integer(),
             sa.ForeignKey("bills.id"),

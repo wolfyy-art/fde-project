@@ -1,0 +1,53 @@
+name: Manual AI Evaluation
+
+on:
+  workflow_dispatch:
+    inputs:
+      gemini_model:
+        description: "Gemini model ID to evaluate"
+        required: false
+        default: "gemini-3.8-flash"
+      version_label:
+        description: "Evaluation output version label"
+        required: false
+        default: "v1-live"
+
+permissions:
+  contents: read
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_MODEL: ${{ github.event.inputs.gemini_model || 'gemini-3.8-flash' }}
+      ENVIRONMENT: test
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install Tesseract & dependencies
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr poppler-utils
+          pip install -e ".[dev]"
+
+      - name: Verify GEMINI_API_KEY is configured
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo "GEMINI_API_KEY secret is not configured. Aborting paid evaluation."
+            exit 1
+          fi
+
+      - name: Run V1 evaluation (controlled manual run)
+        run: python evals/run_v1.py --mode live --version "${{ github.event.inputs.version_label }}"
+
+      - name: Upload evaluation artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-${{ github.event.inputs.version_label }}
+          path: results/
