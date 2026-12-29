@@ -28,7 +28,7 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
-from evals.eval import LABELS_PATH, RESULTS_DIR, compare, load_csv, norm_expiry
+from evals.eval import LABELS_PATH, RESULTS_DIR, compare, load_csv, norm_expiry  # noqa: E402
 
 
 def compute_extended_metrics(labels: dict, preds: dict) -> dict[str, Any]:
