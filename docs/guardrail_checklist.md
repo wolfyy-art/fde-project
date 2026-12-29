@@ -19,10 +19,10 @@ a new safety constraint is introduced.  Mark status after each sub-step.
 | G12 | LLM output validated against Pydantic schema; invalid → retry once | R5 | `TestSchemaValidation::test_missing_required_field_raises`, `TestCallGeminiFailure::test_raises_after_retry_exhausted` | ✅ A2 |
 | G13 | Unvalidated rows never saved as correct | R5 | `TestNeedsReview::test_llm_failure_sets_needs_review`, `TestNeedsReview::test_invalid_schema_sets_needs_review`, `TestNeedsReview::test_non_json_response_sets_needs_review` | ✅ A3 |
 | G14 | Vision model only called when text/OCR fails | A3 | `TestVisionFallback::test_pdf_with_good_text_does_not_use_vision`, `TestVisionFallback::test_photo_with_no_ocr_text_uses_vision`, `TestVisionFallback::test_pdf_with_thin_text_falls_back_to_vision` | ✅ A3 |
-| G15 | Duplicate file rejected via SHA-256 check | A4 | _test_duplicate_upload_ (A4) | ⬜ A4 |
-| G16 | `quantity × rate` sanity check | B1 | _test_qty_rate_sanity_ (B1) | ⬜ B1 |
-| G17 | Expiry ≥ bill date | B1 | _test_expiry_before_bill_date_ (B1) | ⬜ B1 |
-| G18 | Confidence threshold flag | B1 | _test_confidence_threshold_ (B1) | ⬜ B1 |
-| G19 | No external send without approval | R7 | _test_no_auto_send_ (C2) | ⬜ C2 |
+| G15 | Duplicate file rejected via SHA-256 check | A4 | `tests/test_upload.py::TestUploadDuplicateCheck::test_duplicate_file_returns_existing_record` | ✅ A4 |
+| G16 | `quantity × rate` sanity check | B1 | `tests/unit/test_expiry_and_validation.py::TestValidationGuardrails::test_g16_high_line_total_flagged` | ✅ B1 |
+| G17 | Expiry ≥ bill date | B1 | `tests/unit/test_expiry_and_validation.py::TestValidationGuardrails::test_g17_expiry_before_bill_date_flagged` | ✅ B1 |
+| G18 | Confidence threshold flag | B1 | `tests/unit/test_expiry_and_validation.py::TestValidationGuardrails::test_g18_low_confidence_flagged` | ✅ B1 |
+| G19 | No external send without approval | R7 | `tests/e2e/test_pharmacy_workflow.py::TestCompletePharmacyWorkflow::test_full_end_to_end_claim_lifecycle` | ✅ C2 |
 
 Legend: ✅ = test written and passing | ⬜ = planned, not yet written
