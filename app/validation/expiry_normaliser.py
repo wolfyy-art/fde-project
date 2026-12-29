@@ -1,7 +1,7 @@
 """
 app/validation/expiry_normaliser.py
 
-Converts the five expiry formats found in this dataset to canonical YYYY-MM.
+Converts expiry formats found in pharmacy bills to canonical YYYY-MM.
 All date logic lives here in plain Python — never in the LLM (Rule 6).
 
 Formats handled:
@@ -21,7 +21,7 @@ _MONTH_MAP = {
 }
 
 # Patterns ordered from most-specific to least-specific
-_PATTERNS: list[tuple[re.Pattern, str]] = [
+_PATTERNS: list[tuple[re.Pattern[str], str]] = [
     # 2027-03  (style 4)
     (re.compile(r"^(\d{4})-(\d{2})$"), "YYYY-MM"),
     # 03/2027  (style 1)
@@ -35,11 +35,20 @@ _PATTERNS: list[tuple[re.Pattern, str]] = [
 ]
 
 
+def _valid_ym(year: int, month: int) -> str | None:
+    if 1 <= month <= 12 and 2000 <= year <= 2099:
+        return f"{year:04d}-{month:02d}"
+    return None
+
+
 def normalise_expiry(raw: str) -> str | None:
     """
-    Parse *raw* expiry string and return 'YYYY-MM', or None if unrecognised.
-    Year two-digit values are interpreted as 20xx (safe until 2099).
+    Parse *raw* expiry string and return 'YYYY-MM', or None if unrecognised
+    or out of valid calendar bounds (month 1..12, year 2000..2099).
+    Two-digit years are interpreted as 20xx.
     """
+    if not raw or not isinstance(raw, str):
+        return None
     raw = raw.strip()
     for pattern, fmt in _PATTERNS:
         m = pattern.match(raw)
@@ -47,17 +56,17 @@ def normalise_expiry(raw: str) -> str | None:
             continue
         a, b = m.group(1), m.group(2)
         if fmt == "YYYY-MM":
-            return f"{a}-{b}"
+            return _valid_ym(int(a), int(b))
         if fmt == "MM/YYYY":
-            return f"{b}-{int(a):02d}"
+            return _valid_ym(int(b), int(a))
         if fmt == "MON-YYYY":
             month_num = _MONTH_MAP.get(a.lower())
             if month_num:
-                return f"{b}-{month_num:02d}"
+                return _valid_ym(int(b), month_num)
         if fmt == "MON-YY":
             month_num = _MONTH_MAP.get(a.lower())
             if month_num:
-                return f"20{b}-{month_num:02d}"
+                return _valid_ym(2000 + int(b), month_num)
         if fmt == "MM/YY":
-            return f"20{b}-{int(a):02d}"
+            return _valid_ym(2000 + int(b), int(a))
     return None
