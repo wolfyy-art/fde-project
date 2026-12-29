@@ -1,51 +1,88 @@
-version: "3.9"
-
 services:
 
-  # ── PostgreSQL ─────────────────────────────────────────────────────────────
+  # ── PostgreSQL (dev only port mapping) ─────────────────────────────────────
   db:
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
-      POSTGRES_USER: pharmacy
-      POSTGRES_PASSWORD: pharmacy
-      POSTGRES_DB: pharmacy_db
+      POSTGRES_USER: ${POSTGRES_USER:-pharmacy}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pharmacy}
+      POSTGRES_DB: ${POSTGRES_DB:-pharmacy_db}
     ports:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U pharmacy"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-pharmacy} -d ${POSTGRES_DB:-pharmacy_db}"]
       interval: 5s
       timeout: 5s
       retries: 10
+    networks:
+      - pharmacy-net
 
   # ── FastAPI backend ────────────────────────────────────────────────────────
   api:
-    build: .
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
-    env_file: .env
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    command: >
+      sh -c "alembic upgrade head &&
+             uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-pharmacy}:${POSTGRES_PASSWORD:-pharmacy}@db:5432/${POSTGRES_DB:-pharmacy_db}
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      ALLOW_UNAUTHENTICATED_DEV: ${ALLOW_UNAUTHENTICATED_DEV:-true}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}
     ports:
       - "8000:8000"
     depends_on:
       db:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8000/api/v1/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
     volumes:
-      - ./app:/app/app   # live-reload source mount (dev only)
+      - ./app:/app/app
       - ./data:/app/data
+    networks:
+      - pharmacy-net
 
   # ── Streamlit UI ───────────────────────────────────────────────────────────
   ui:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
     command: streamlit run ui/app.py --server.port 8501 --server.address 0.0.0.0
-    env_file: .env
+    env_file:
+      - path: .env
+        required: false
     environment:
       API_BASE_URL: http://api:8000/api/v1
     ports:
       - "8501:8501"
     depends_on:
-      - api
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8501/_stcore/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
     volumes:
       - ./ui:/app/ui
+    networks:
+      - pharmacy-net
 
 volumes:
   pgdata:
+
+networks:
+  pharmacy-net:
+    name: pharmacy-net

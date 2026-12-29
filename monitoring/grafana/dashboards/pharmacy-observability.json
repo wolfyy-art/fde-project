@@ -1,0 +1,104 @@
+{
+  "id": null,
+  "uid": "pharmacy-expiry-rescue",
+  "title": "Pharmacy Expiry Rescue — API & Infra Overview",
+  "tags": ["pharmacy", "fastapi", "observability"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "API Availability (up)",
+      "type": "stat",
+      "gridPos": {"x": 0, "y": 0, "w": 6, "h": 4},
+      "targets": [{"expr": "up{job=\"pharmacy-api\"}", "refId": "A"}],
+      "fieldConfig": {"defaults": {"mappings": [{"type": "value", "options": {"0": {"text": "DOWN"}, "1": {"text": "UP"}}}]}}
+    },
+    {
+      "id": 2,
+      "title": "Database Health (pharmacy_db_up)",
+      "type": "stat",
+      "gridPos": {"x": 6, "y": 0, "w": 6, "h": 4},
+      "targets": [{"expr": "pharmacy_db_up", "refId": "A"}]
+    },
+    {
+      "id": 3,
+      "title": "Pending Human Reviews",
+      "type": "stat",
+      "gridPos": {"x": 12, "y": 0, "w": 6, "h": 4},
+      "targets": [{"expr": "pharmacy_pending_reviews", "refId": "A"}]
+    },
+    {
+      "id": 4,
+      "title": "HTTP Error Rate (5xx / Total)",
+      "type": "stat",
+      "gridPos": {"x": 18, "y": 0, "w": 6, "h": 4},
+      "targets": [{"expr": "sum(rate(http_requests_total{status=\"5xx\"}[5m])) / clamp_min(sum(rate(http_requests_total[5m])), 1e-6)", "refId": "A"}]
+    },
+    {
+      "id": 5,
+      "title": "HTTP Request Volume (req/s)",
+      "type": "timeseries",
+      "gridPos": {"x": 0, "y": 4, "w": 12, "h": 8},
+      "targets": [{"expr": "sum by (handler, status) (rate(http_requests_total[1m]))", "refId": "A"}]
+    },
+    {
+      "id": 6,
+      "title": "HTTP Request Latency p95 (s)",
+      "type": "timeseries",
+      "gridPos": {"x": 12, "y": 4, "w": 12, "h": 8},
+      "targets": [{"expr": "histogram_quantile(0.95, sum by (le, handler) (rate(http_request_duration_seconds_bucket[5m])))", "refId": "A"}]
+    },
+    {
+      "id": 7,
+      "title": "Bill Uploads & Extractions",
+      "type": "timeseries",
+      "gridPos": {"x": 0, "y": 12, "w": 12, "h": 8},
+      "targets": [
+        {"expr": "sum by (outcome) (rate(pharmacy_uploads_total[5m]))", "legendFormat": "upload {{outcome}}", "refId": "A"},
+        {"expr": "sum by (path, outcome) (rate(pharmacy_extractions_total[5m]))", "legendFormat": "extract {{path}} {{outcome}}", "refId": "B"}
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Claim Drafts, Approvals & Exports",
+      "type": "timeseries",
+      "gridPos": {"x": 12, "y": 12, "w": 12, "h": 8},
+      "targets": [
+        {"expr": "sum(rate(pharmacy_claims_created_total[5m]))", "legendFormat": "claims created", "refId": "A"},
+        {"expr": "sum by (action) (rate(pharmacy_claims_actions_total[5m]))", "legendFormat": "action {{action}}", "refId": "B"},
+        {"expr": "sum by (outcome) (rate(pharmacy_external_exports_total[5m]))", "legendFormat": "export {{outcome}}", "refId": "C"}
+      ]
+    },
+    {
+      "id": 9,
+      "title": "Container CPU Usage (cAdvisor)",
+      "type": "timeseries",
+      "gridPos": {"x": 0, "y": 20, "w": 12, "h": 8},
+      "targets": [{"expr": "sum by (name) (rate(container_cpu_usage_seconds_total{name!=\"\"}[1m]))", "refId": "A"}]
+    },
+    {
+      "id": 10,
+      "title": "Container Memory Usage (bytes)",
+      "type": "timeseries",
+      "gridPos": {"x": 12, "y": 20, "w": 12, "h": 8},
+      "targets": [{"expr": "container_memory_usage_bytes{name!=\"\"}", "refId": "A"}]
+    },
+    {
+      "id": 11,
+      "title": "Host CPU Usage % (Node Exporter)",
+      "type": "timeseries",
+      "gridPos": {"x": 0, "y": 28, "w": 12, "h": 8},
+      "targets": [{"expr": "100 - (avg(rate(node_cpu_seconds_total{mode=\"idle\"}[1m])) * 100)", "refId": "A"}]
+    },
+    {
+      "id": 12,
+      "title": "Host Memory Available (bytes)",
+      "type": "timeseries",
+      "gridPos": {"x": 12, "y": 28, "w": 12, "h": 8},
+      "targets": [{"expr": "node_memory_MemAvailable_bytes", "refId": "A"}]
+    }
+  ]
+}
